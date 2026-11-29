@@ -342,6 +342,10 @@ final class Plugin {
 		if ( count( $types ) > 1 || ! in_array( $type, self::enabled(), true ) ) {
 			wp_send_json_error( null, 400 );
 		}
+		// A save renumbers posts the request did not name, so it needs the right to edit other people's posts.
+		if ( ! current_user_can( get_post_type_object( $type )->cap->edit_others_posts ) ) {
+			wp_send_json_error( null, 403 );
+		}
 
 		if ( is_post_type_hierarchical( $type ) ) {
 			// The parent comes from the database, never from the request. Same parent, whole group, or nothing.

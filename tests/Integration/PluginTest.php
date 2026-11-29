@@ -209,6 +209,21 @@ final class PluginTest extends WP_Ajax_UnitTestCase {
 		$this->assertSame( array( 0, 0 ), array_map( array( $this, 'menu_order' ), $ids ) );
 	}
 
+	public function test_rejects_a_user_who_can_only_edit_their_own_posts(): void {
+		$theirs = self::factory()->post->create_many( 2, array( 'post_type' => 'book' ) );
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		$mine   = self::factory()->post->create(
+			array(
+				'post_type'   => 'book',
+				'post_author' => $author,
+			)
+		);
+		wp_set_current_user( $author );
+		$out = $this->call( $this->request( array( $mine ), 2 ) );
+		$this->assertFalse( $out['success'] );
+		$this->assertSame( array( 0, 0, 0 ), array_map( array( $this, 'menu_order' ), array_merge( $theirs, array( $mine ) ) ) );
+	}
+
 	public function test_rejects_a_type_that_is_not_enabled(): void {
 		$id  = self::factory()->post->create( array( 'post_type' => 'post' ) );
 		$out = $this->call( $this->request( array( $id ), 5 ) );
