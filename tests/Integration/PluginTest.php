@@ -224,6 +224,14 @@ final class PluginTest extends WP_Ajax_UnitTestCase {
 		$this->assertSame( array( 0, 0, 0 ), array_map( array( $this, 'menu_order' ), array_merge( $theirs, array( $mine ) ) ) );
 	}
 
+	public function test_an_editor_can_order_a_flat_type(): void {
+		$ids = self::factory()->post->create_many( 2, array( 'post_type' => 'book' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$out = $this->call( $this->request( array_reverse( $ids ) ) );
+		$this->assertTrue( $out['success'] );
+		$this->assertSame( array( 1, 0 ), array_map( array( $this, 'menu_order' ), $ids ) );
+	}
+
 	public function test_rejects_a_type_that_is_not_enabled(): void {
 		$id  = self::factory()->post->create( array( 'post_type' => 'post' ) );
 		$out = $this->call( $this->request( array( $id ), 5 ) );

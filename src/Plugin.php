@@ -171,11 +171,25 @@ final class Plugin {
 	}
 
 	/**
+	 * Whether the current user may order a type.
+	 *
+	 * Saving a flat type renumbers every post of that type, including ones the request did not name, so it needs
+	 * the right to edit other people's posts. A hierarchical save writes only the sibling group it names, and each
+	 * of those posts is checked on its own.
+	 *
+	 * @param string $type Post type.
+	 */
+	private static function can_order( string $type ): bool {
+		$object = get_post_type_object( $type );
+		return $object && ( is_post_type_hierarchical( $type ) || current_user_can( $object->cap->edit_others_posts ) );
+	}
+
+	/**
 	 * Explains why ordering is off on a filtered or re-sorted list.
 	 */
 	public static function notice(): void {
 		$screen = get_current_screen();
-		if ( $screen && 'edit' === $screen->base && in_array( $screen->post_type, self::enabled(), true ) && ! self::plain_list() ) {
+		if ( $screen && 'edit' === $screen->base && in_array( $screen->post_type, self::enabled(), true ) && self::can_order( $screen->post_type ) && ! self::plain_list() ) {
 			echo '<div class="notice notice-info"><p>' . esc_html__( 'Reordering is available on the unfiltered list, sorted by the default order.', 'shakewell-post-order' ) . '</p></div>';
 		}
 	}
@@ -188,6 +202,9 @@ final class Plugin {
 			return;
 		}
 		foreach ( self::enabled() as $type ) {
+			if ( ! self::can_order( $type ) ) {
+				continue;
+			}
 			add_filter(
 				"manage_{$type}_posts_columns",
 				static function ( array $cols ): array {
@@ -228,7 +245,7 @@ final class Plugin {
 	public static function enqueue( string $hook ): void {
 		global $wp_query;
 		$screen = get_current_screen();
-		if ( 'edit.php' !== $hook || ! $screen || ! in_array( $screen->post_type, self::enabled(), true ) || ! self::plain_list() ) {
+		if ( 'edit.php' !== $hook || ! $screen || ! in_array( $screen->post_type, self::enabled(), true ) || ! self::can_order( $screen->post_type ) || ! self::plain_list() ) {
 			return;
 		}
 		$per_page = $wp_query instanceof WP_Query ? (int) $wp_query->get( 'posts_per_page' ) : 0;
@@ -342,8 +359,7 @@ final class Plugin {
 		if ( count( $types ) > 1 || ! in_array( $type, self::enabled(), true ) ) {
 			wp_send_json_error( null, 400 );
 		}
-		// A save renumbers posts the request did not name, so it needs the right to edit other people's posts.
-		if ( ! current_user_can( get_post_type_object( $type )->cap->edit_others_posts ) ) {
+		if ( ! self::can_order( $type ) ) {
 			wp_send_json_error( null, 403 );
 		}
 
